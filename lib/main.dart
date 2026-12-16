@@ -168,7 +168,7 @@ class _MapPageState extends State<MapPage> {
     }
   }
   Future<void> _pickAndOpen() async {
-    final res = await FilePicker.pickFiles(
+    final res = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       withData: true,
       type: FileType.custom,
