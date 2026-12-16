@@ -15,6 +15,7 @@ import 'cad_native.dart';
 import 'crs.dart';
 import 'dxf_reader.dart';
 import 'geo.dart';
+import 'kml_reader.dart';
 import 'shp_reader.dart';
 
 void main() => runApp(const MapViewerApp());
@@ -34,18 +35,24 @@ class MapViewerApp extends StatelessWidget {
 enum BaseMapStyle { hybrid, satellite, street }
 
 class LayerData {
-  LayerData(this.name, this.shp, this.dbf, {this.dxf = false, this.cad = false});
+  LayerData(this.name, this.shp, this.dbf,
+      {this.dxf = false, this.cad = false, this.kml = false, this.kmz = false});
   final String name;
   final Uint8List shp;
   final Uint8List? dbf;
   final bool dxf;
   final bool cad;
+  final bool kml;
+  final bool kmz;
 }
 
 List<double> layerBox(LayerData l) {
-  if (!l.dxf && !l.cad) return ShpReader.headerBox(l.shp);
+  if (!l.dxf && !l.cad && !l.kml && !l.kmz) return ShpReader.headerBox(l.shp);
   var a = double.infinity, b = double.infinity, c = -double.infinity, d = -double.infinity;
-  for (final f in (l.cad ? CadNative.read(l.shp) : DxfReader.read(l.shp))) {
+  final feats = (l.kml || l.kmz)
+      ? KmlReader.read(l.shp, isKmz: l.kmz)
+      : (l.cad ? CadNative.read(l.shp) : DxfReader.read(l.shp));
+  for (final f in feats) {
     for (final p in f.parts) {
       for (var i = 0; i + 1 < p.length; i += 2) {
         if (p[i] < a) a = p[i];
@@ -68,9 +75,12 @@ List<RawFeature> runLoadJob(LoadJob job) {
   final tr = CoordTransformer(job.options);
   final out = <RawFeature>[];
   for (final l in job.layers) {
-    for (final f in (l.cad
-        ? CadNative.read(l.shp)
-        : (l.dxf ? DxfReader.read(l.shp) : ShpReader.read(l.shp, l.dbf)))) {
+    final feats = (l.kml || l.kmz)
+        ? KmlReader.read(l.shp, isKmz: l.kmz)
+        : (l.cad
+            ? CadNative.read(l.shp)
+            : (l.dxf ? DxfReader.read(l.shp) : ShpReader.read(l.shp, l.dbf)));
+    for (final f in feats) {
       final np = <List<double>>[];
       for (final p in f.parts) {
         final q = List<double>.filled(p.length, 0);
@@ -162,7 +172,7 @@ class _MapPageState extends State<MapPage> {
       allowMultiple: true,
       withData: true,
       type: FileType.custom,
-      allowedExtensions: ['shp', 'dbf', 'prj', 'cpg', 'shx', 'dxf', 'dwg', 'dgn', 'zip'],
+      allowedExtensions: ['shp', 'dbf', 'prj', 'cpg', 'shx', 'dxf', 'dwg', 'dgn', 'kml', 'kmz', 'zip'],
     );
     if (res == null || res.files.isEmpty) return;
 
@@ -189,17 +199,26 @@ class _MapPageState extends State<MapPage> {
 
     final layers = <LayerData>[];
     String? prjText;
-    for (final key in files.keys.where((k) =>
-        k.endsWith('.shp') || k.endsWith('.dxf') || k.endsWith('.dwg') || k.endsWith('.dgn'))) {
+        for (final key in files.keys.where((k) =>
+        k.endsWith('.shp') ||
+        k.endsWith('.dxf') ||
+        k.endsWith('.dwg') ||
+        k.endsWith('.dgn') ||
+        k.endsWith('.kml') ||
+        k.endsWith('.kmz'))) {
       final isDxf = key.endsWith('.dxf');
       final isCad = key.endsWith('.dwg') || key.endsWith('.dgn');
+      final isKml = key.endsWith('.kml');
+      final isKmz = key.endsWith('.kmz');
       final base = key.substring(0, key.length - 4);
       final shortName = base.split('/').last;
-      layers.add(LayerData(shortName, files[key]!, (isDxf || isCad) ? null : files['$base.dbf'],
-          dxf: isDxf, cad: isCad));
+      final needDbf = !isDxf && !isCad && !isKml && !isKmz;
+      layers.add(LayerData(shortName, files[key]!, needDbf ? files['$base.dbf'] : null,
+          dxf: isDxf, cad: isCad, kml: isKml, kmz: isKmz));
       final prj = files['$base.prj'];
       if (prjText == null && prj != null) prjText = String.fromCharCodes(prj);
     }
+
     if (layers.isEmpty) {
       _snack('Chưa có file bản đồ. Hãy chọn .shp, .dxf, .dwg, .dgn hoặc file .zip.');
       return;
