@@ -1,5 +1,5 @@
 name: map_viewer
-description: Xem file bản đồ SHP trên nền Google Maps, định vị và chỉ đường.
+description: Xem file bản đồ SHP, DXF, DWG, DGN trên nền ảnh vệ tinh miễn phí.
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -9,7 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  google_maps_flutter: ^2.9.0
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
   geolocator: ^13.0.1
   file_picker: ^8.1.2
   proj4dart: ^2.1.0
