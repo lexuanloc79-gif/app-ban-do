@@ -33,8 +33,13 @@ jobs:
           python3 tools/patch_android.py
           cat << 'EOF' >> android/build.gradle.kts
           subprojects {
-              afterEvaluate {
+              val configureSdk = {
                   extensions.findByType<com.android.build.gradle.BaseExtension>()?.compileSdkVersion(36)
+              }
+              if (state.executed) {
+                  configureSdk()
+              } else {
+                  afterEvaluate { configureSdk() }
               }
           }
           EOF
