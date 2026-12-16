@@ -26,11 +26,18 @@ jobs:
       - name: Cài đặt Rust (đọc DWG/DGN)
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cấu hình Android
+      - name: Cấu hình Android và đồng bộ SDK 36
         run: |
           chmod +x tools/*.sh
           flutter create --platforms=android --org vn.mapviewer --project-name map_viewer .
           python3 tools/patch_android.py
+          cat << 'EOF' >> android/build.gradle.kts
+          subprojects {
+              afterEvaluate {
+                  extensions.findByType<com.android.build.gradle.BaseExtension>()?.compileSdkVersion(36)
+              }
+          }
+          EOF
 
       - name: Biên dịch thư viện DWG/DGN (cadkit)
         run: |
