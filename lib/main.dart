@@ -641,4 +641,39 @@ class _MapPageState extends State<MapPage> {
                     IconButton(
                       tooltip: 'Phóng toàn bộ',
                       icon: const Icon(Icons.zoom_out_map),
-                      onPressed: _fitAll,
+                                            onPressed: _fitAll,
+                    ),
+                  ]),
+                  Row(children: [
+                    const Text('Độ mờ', style: TextStyle(fontSize: 12)),
+                    Expanded(
+                      child: Slider(
+                        value: _opacity,
+                        onChanged: (v) {
+                          setState(() => _opacity = v);
+                          _buildShapes();
+                        },
+                      ),
+                    ),
+                  ]),
+                  if (_inView > _maxShown)
+                    Text(
+                      'Đang hiện $_maxShown/$_inView đối tượng — hãy phóng to để xem đủ.',
+                      style: const TextStyle(fontSize: 12, color: Colors.deepOrange),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        if (_loading) const Center(child: CircularProgressIndicator()),
+      ]),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _ensureLocation(move: true),
+        tooltip: 'Vị trí của tôi',
+        child: const Icon(Icons.my_location),
+      ),
+    );
+  }
+}
+
