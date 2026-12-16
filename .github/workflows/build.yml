@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Signed APK
 
 on:
   workflow_dispatch:
@@ -26,11 +26,12 @@ jobs:
       - name: Cài đặt Rust (đọc DWG/DGN)
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cấu hình Android và đồng bộ SDK 36
+      - name: Cấu hình Android, chữ ký số & SDK 36
         run: |
           chmod +x tools/*.sh
           flutter create --platforms=android --org vn.mapviewer --project-name map_viewer .
           python3 tools/patch_android.py
+          keytool -genkey -v -keystore android/app/release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mapkey -storepass 123456 -keypass 123456 -dname "CN=BanDoThuaDat, OU=GIS, O=VN, L=HaNoi, ST=HaNoi, C=VN"
           cat << 'EOF' >> android/build.gradle.kts
           subprojects {
               val configureSdk = {
@@ -43,12 +44,29 @@ jobs:
               }
           }
           EOF
+          cat << 'EOF' >> android/app/build.gradle.kts
+          android {
+              signingConfigs {
+                  create("release") {
+                      storeFile = file("release.jks")
+                      storePassword = "123456"
+                      keyAlias = "mapkey"
+                      keyPassword = "123456"
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          EOF
 
       - name: Biên dịch thư viện DWG/DGN (cadkit)
         run: |
           ./tools/build_cadkit.sh
 
-      - name: Đóng gói file cài đặt APK
+      - name: Đóng gói file cài đặt APK đã ký
         run: |
           flutter pub get
           flutter build apk --release
@@ -56,5 +74,5 @@ jobs:
       - name: Xuất file APK thành phẩm
         uses: actions/upload-artifact@v4
         with:
-          name: map-viewer-apk
+          name: map-viewer-signed-apk
           path: build/app/outputs/flutter-apk/app-release.apk
